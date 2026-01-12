@@ -18,25 +18,81 @@
   .intro {
     margin: 25px auto 30px;
     margin-top: 25px;
-    width: 250px;
+    width: 350px;
     display: flex;
     flex-direction: column;
+    
+    .drip-logo-container {
+      text-align: center;
+      margin-bottom: 15px;
+    }
+    
+    .drip-title {
+      font-size: 2.5rem;
+      font-weight: bold;
+      color: #1a5f7a;
+      margin-bottom: 5px;
+    }
+    
+    .drip-subtitle {
+      font-size: 0.9rem;
+      color: #6c757d;
+      margin: 0;
+    }
+    
     .logo {
       height: 62.5px;
       width: 250px;
       margin: auto;
     }
     .version {
-      text-align: right;
+      text-align: center;
       font-size: 10px;
-      margin-top: -10px;
+      margin-top: 10px;
+      color: #6c757d;
     }
   }
 
   .about-text {
-    max-width: 550px;
+    max-width: 650px;
     margin: auto;
     padding: 10px 15px 15px;
+    text-align: left;
+    
+    h5 {
+      color: #1a5f7a;
+      margin-top: 25px;
+      margin-bottom: 15px;
+      font-weight: 600;
+    }
+    
+    ul {
+      padding-left: 20px;
+      
+      li {
+        margin-bottom: 8px;
+      }
+      
+      a {
+        color: #1a5f7a;
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+  }
+  
+  .powered-by {
+    margin-top: 50px;
+    padding: 20px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    
+    a {
+      color: #6c757d;
+      &:hover {
+        color: #1a5f7a;
+      }
+    }
   }
 
   video {

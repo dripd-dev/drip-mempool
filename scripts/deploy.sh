@@ -70,3 +70,14 @@ echo ""
 echo -e "${YELLOW}Note: Initial blockchain sync may take several hours.${NC}"
 echo -e "${NC}"
 
+
+
+
+
+
+
+
+
+
+
+
