@@ -98,6 +98,7 @@ class BitcoinRoutes {
           .get(config.MEMPOOL.API_URL_PREFIX + 'scripthash/:scripthash/txs/summary', this.getScriptHashTransactionSummary)
           .get(config.MEMPOOL.API_URL_PREFIX + 'scripthash/:scripthash/utxo', this.getScriptHashUtxo)
           .get(config.MEMPOOL.API_URL_PREFIX + 'address-prefix/:prefix', this.getAddressPrefix)
+          .post(config.MEMPOOL.API_URL_PREFIX + 'addresses/batch', this.getAddressesBatch.bind(this))
           ;
       }
   }
@@ -486,7 +487,7 @@ class BitcoinRoutes {
 
   private async getBlocks(req: Request, res: Response) {
     try {
-      if (['mainnet', 'testnet', 'signet', 'testnet4'].includes(config.MEMPOOL.NETWORK)) { // Bitcoin
+      if (['mainnet', 'testnet', 'signet', 'testnet4', 'drip'].includes(config.MEMPOOL.NETWORK)) { // Bitcoin
         const height = req.params.height === undefined ? undefined : parseInt(req.params.height, 10);
         res.setHeader('Expires', new Date(Date.now() + 1000 * 60).toUTCString());
         res.json(await blocks.$getBlocks(height, 15));
@@ -500,7 +501,7 @@ class BitcoinRoutes {
 
   private async getBlocksByBulk(req: Request, res: Response) {
     try {
-      if (['mainnet', 'testnet', 'signet', 'testnet4'].includes(config.MEMPOOL.NETWORK) === false) { // Liquid - Not implemented
+      if (['mainnet', 'testnet', 'signet', 'testnet4', 'drip'].includes(config.MEMPOOL.NETWORK) === false) { // Liquid - Not implemented
         handleError(req, res, 404, `This API is only available for Bitcoin networks`);
         return;
       }
@@ -542,7 +543,7 @@ class BitcoinRoutes {
 
   private async getChainTips(req: Request, res: Response) {
     try {
-      if (['mainnet', 'testnet', 'signet', 'testnet4'].includes(config.MEMPOOL.NETWORK)) { // Bitcoin
+      if (['mainnet', 'testnet', 'signet', 'testnet4', 'drip'].includes(config.MEMPOOL.NETWORK)) { // Bitcoin
         res.setHeader('Expires', new Date(Date.now() + 1000 * 60).toUTCString());
         const tips = await chainTips.getChainTips();
         if (tips.length > 0) {
@@ -562,7 +563,7 @@ class BitcoinRoutes {
 
   private async getStaleTips(req: Request, res: Response) {
     try {
-      if (['mainnet', 'testnet', 'signet', 'testnet4'].includes(config.MEMPOOL.NETWORK)) { // Bitcoin
+      if (['mainnet', 'testnet', 'signet', 'testnet4', 'drip'].includes(config.MEMPOOL.NETWORK)) { // Bitcoin
         res.setHeader('Expires', new Date(Date.now() + 1000 * 60).toUTCString());
         const tips = await chainTips.getStaleTips();
         if (tips.length > 0) {
@@ -1183,6 +1184,56 @@ class BitcoinRoutes {
 
     } catch (e) {
       handleError(req, res, 500, 'Failed to calculate CPFP info');
+    }
+  }
+
+  // Batch address endpoint for wallet sync - reduces 40+ API calls to 1
+  private async getAddressesBatch(req: Request, res: Response): Promise<void> {
+    if (config.MEMPOOL.BACKEND === 'none') {
+      handleError(req, res, 405, 'Address lookups cannot be used with bitcoind as backend.');
+      return;
+    }
+
+    const addresses: string[] = req.body.addresses;
+    
+    if (!Array.isArray(addresses) || addresses.length === 0) {
+      handleError(req, res, 400, 'addresses array required');
+      return;
+    }
+    
+    if (addresses.length > 100) {
+      handleError(req, res, 400, 'Maximum 100 addresses per request');
+      return;
+    }
+
+    // Validate all addresses
+    for (const addr of addresses) {
+      if (!ADDRESS_REGEX.test(addr)) {
+        handleError(req, res, 400, `Invalid address: ${addr}`);
+        return;
+      }
+    }
+
+    try {
+      // Fetch all data in parallel
+      const results = await Promise.all(addresses.map(async (address) => {
+        try {
+          const [utxos, transactions] = await Promise.all([
+            bitcoinApi.$getAddressUtxos(address),
+            bitcoinApi.$getAddressTransactions(address, ''),
+          ]);
+          return { address, utxos, transactions, error: null };
+        } catch (e) {
+          return { address, utxos: [], transactions: [], error: e instanceof Error ? e.message : 'Unknown error' };
+        }
+      }));
+
+      res.json({
+        addresses: results,
+        timestamp: Date.now(),
+      });
+    } catch (e) {
+      handleError(req, res, 500, 'Failed to fetch batch address data');
     }
   }
 }
